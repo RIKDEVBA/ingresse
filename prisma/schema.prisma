@@ -1,0 +1,116 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Modelo de dados do sistema de venda de ingressos do Festival
+
+model Event {
+  id          String      @id @default(cuid())
+  name        String
+  date        DateTime
+  location    String
+  lots        TicketLot[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@map("events")
+}
+
+model TicketLot {
+  id                  String             @id @default(cuid())
+  name                String
+  status              String             @default("draft") // draft, active, sold_out, closed
+  requiresVerification Boolean           @default(false)
+  event               Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId             String
+  ticketTypes         TicketType[]
+  preSaleSignups      PreSaleSignup[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@map("ticket_lots")
+}
+
+model TicketType {
+  id                String      @id @default(cuid())
+  name              String
+  basePrice         Float
+  convenienceFee    Float
+  processingFee     Float
+  quantityAvailable Int
+  maxInstallments   Int         @default(1)
+  lot               TicketLot   @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  lotId             String
+  orderItems        OrderItem[]
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@map("ticket_types")
+}
+
+model PreSaleSignup {
+  id            String    @id @default(cuid())
+  fullName      String
+  documentId    String
+  email         String
+  phone         String
+  purchaseStatus String    @default("pending") // pending, purchased, expired
+  lot           TicketLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  lotId         String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("pre_sale_signups")
+}
+
+model Order {
+  id                     String      @id @default(cuid())
+  customerName           String
+  customerEmail          String
+  customerDocument       String
+  customerPhone          String
+  totalAmount            Float
+  paymentStatus          String      @default("pending") // pending, approved, rejected, refunded
+  voucherStatus          String      @default("pending") // pending, sent
+  mercadoPagoPaymentId   String?
+  items                  OrderItem[]
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id            String     @id @default(cuid())
+  order         Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId       String
+  ticketType    TicketType @relation(fields: [ticketTypeId], references: [id])
+  ticketTypeId  String
+  quantity      Int
+  price         Float
+  createdAt     DateTime   @default(now())
+
+  @@map("order_items")
+}
+
+model Admin {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  passwordHash  String
+  isActive      Boolean   @default(true)
+  lastLogin     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("admins")
+}

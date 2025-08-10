@@ -1,0 +1,127 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+import MercadoPago from 'mercadopago';
+
+// Inicializa o MercadoPago com o token de acesso
+MercadoPago.configure({
+  access_token: process.env.MERCADO_PAGO_ACCESS_TOKEN as string
+});
+
+const prisma = new PrismaClient();
+
+export async function POST(request: NextRequest) {
+  try {
+    const { cart, customer, paymentType } = await request.json();
+
+    if (!cart || !customer) {
+      return NextResponse.json(
+        { message: 'Dados do pedido incompletos' }, 
+        { status: 400 }
+      );
+    }
+
+    // Cria o pedido no banco de dados
+    const order = await prisma.order.create({
+      data: {
+        customerName: customer.name,
+        customerEmail: customer.email,
+        customerDocument: customer.documentId,
+        customerPhone: customer.phone,
+        totalAmount: cart.totalAmount,
+        paymentStatus: 'pending',
+        voucherStatus: 'pending',
+        items: {
+          create: cart.tickets.map((ticket: any) => ({
+            ticketTypeId: ticket.id,
+            quantity: ticket.quantity,
+            pricePerUnit: ticket.basePrice + ticket.convenienceFee + ticket.processingFee
+          }))
+        }
+      },
+      include: {
+        items: true
+      }
+    });
+
+    // Prepara os dados para o Mercado Pago
+    const items = cart.tickets.map((ticket: any) => ({
+      id: ticket.id,
+      title: ticket.name,
+      quantity: ticket.quantity,
+      unit_price: ticket.basePrice + ticket.convenienceFee + ticket.processingFee,
+      currency_id: 'BRL',
+    }));
+
+    const payer = {
+      email: customer.email,
+      identification: {
+        type: 'CPF',
+        number: customer.documentId.replace(/[^\d]/g, '')
+      },
+      name: customer.name,
+      phone: {
+        area_code: customer.phone.substring(0, 2),
+        number: customer.phone.substring(2).replace(/[^\d]/g, '')
+      }
+    };
+
+    // Configura o pagamento baseado no tipo (PIX ou cartão de crédito)
+    let paymentData: any = {
+      transaction_amount: cart.totalAmount,
+      description: 'Ingressos Pirata Festival',
+      payment_method_id: paymentType === 'pix' ? 'pix' : 'credit_card',
+      payer,
+      items,
+      external_reference: order.id,
+      notification_url: `${process.env.NEXTAUTH_URL}/api/webhooks/mercadopago`,
+    };
+
+    if (paymentType === 'credit') {
+      // Adiciona campos específicos para cartão de crédito
+      // Na prática, aqui seriam usados os tokens do cartão gerados pelo frontend
+      paymentData = {
+        ...paymentData,
+        token: 'DUMMY_TOKEN', // Na implementação real, este token viria do frontend
+        installments: 1, // Na implementação real, isso também viria do frontend
+        payment_method_id: 'visa', // Na implementação real, isso seria dinâmico
+      };
+    }
+
+    // Cria o pagamento no Mercado Pago
+    const payment = await MercadoPago.payment.create(paymentData);
+
+    // Atualiza o pedido com o ID do pagamento no Mercado Pago
+    await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        mercadoPagoPaymentId: payment.body.id.toString()
+      }
+    });
+
+    // Retorna os dados de acordo com o tipo de pagamento
+    if (paymentType === 'pix') {
+      return NextResponse.json({
+        success: true,
+        orderId: order.id,
+        paymentId: payment.body.id,
+        pixQrCode: payment.body.point_of_interaction.transaction_data.qr_code,
+        pixQrCodeBase64: payment.body.point_of_interaction.transaction_data.qr_code_base64,
+      });
+    } else {
+      return NextResponse.json({
+        success: true,
+        orderId: order.id,
+        paymentId: payment.body.id,
+        status: payment.body.status,
+      });
+    }
+  } catch (error) {
+    console.error('Erro ao processar o pagamento:', error);
+    return NextResponse.json(
+      { message: 'Erro ao processar o pagamento' }, 
+      { status: 500 }
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
