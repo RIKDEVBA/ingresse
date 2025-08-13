@@ -21,6 +21,12 @@ export default function Home() {
             Compre seus ingressos com facilidade e segurança para a melhor experiência musical ancestral do Brasil
           </p>
           
+          <Link href="/tickets" className="flex justify-center">
+            <button className="bg-[#ffdb88] text-[#050807] font-bold px-8 py-3 rounded-md shadow-lg hover:-translate-y-0.5 hover:shadow-2xl transition-all duration-300 whitespace-nowrap text-lg mb-10">
+              COMPRAR INGRESSOS AGORA
+            </button>
+          </Link>
+          
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-7xl mx-auto">
             <div className="bg-[#1A1A1A]/80 backdrop-blur-md rounded-2xl border border-[#ffdb88]/10 p-5 md:p-6 lg:px-8 lg:py-8 shadow-2xl hover:-translate-y-1 transition-all duration-300">
               <div className="flex flex-col items-center mb-4">
@@ -97,6 +103,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+      
+      {/* Botão de ajuda removido para simplificar a interface */}
     </>
   );
 }

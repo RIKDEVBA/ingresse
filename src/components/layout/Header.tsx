@@ -9,7 +9,7 @@ export default function Header() {
 
   const navItems = [
     { name: 'Início', href: '/' },
-    { name: 'Ingressos', href: '/ingressos', highlight: true },
+    { name: 'Ingressos', href: '/tickets', highlight: true },
     { name: 'Sobre', href: '/sobre' },
     { name: 'Contato', href: '/contato' },
   ];

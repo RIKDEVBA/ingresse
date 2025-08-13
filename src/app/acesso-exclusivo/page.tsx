@@ -86,8 +86,8 @@ export default function AcessoExclusivo() {
           <div className="mt-6 pt-6 border-t border-primary/20 text-center">
             <p className="text-text-secondary">
               Não tem acesso exclusivo?{' '}
-              <Link href="/ingressos" className="text-primary hover:underline">
-                Compre ingressos para o público geral
+              <Link href="/" className="text-primary hover:underline">
+                Voltar para a página inicial
               </Link>
             </p>
           </div>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inicializar Carrinho</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background-color: #1e1e1e;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 {
+            color: #ffdb88;
+            margin-top: 0;
+            text-align: center;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            margin: 10px 0;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        .btn-primary {
+            background-color: #ffdb88;
+            color: #121212;
+        }
+        .btn-primary:hover {
+            background-color: #ffd166;
+        }
+        .btn-secondary {
+            background-color: #2e2e2e;
+            color: #fff;
+            border: 1px solid #555;
+        }
+        .btn-secondary:hover {
+            background-color: #3e3e3e;
+        }
+        .btn-danger {
+            background-color: #cf6679;
+            color: #121212;
+        }
+        .btn-danger:hover {
+            background-color: #bb5a6b;
+        }
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            background-color: #2e2e2e;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .success {
+            color: #81c784;
+        }
+        .error {
+            color: #cf6679;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Inicializar Carrinho</h1>
+        <p>Essa página ajuda a resolver problemas com o carrinho de compras.</p>
+        
+        <button class="btn btn-primary" id="fixCart">Inicializar com Ingressos Padrão</button>
+        <button class="btn btn-secondary" id="checkCart">Verificar Estado Atual</button>
+        <button class="btn btn-danger" id="clearCart">Limpar Carrinho</button>
+        
+        <div class="status" id="status">Pronto para iniciar...</div>
+        
+        <div style="margin-top: 30px; text-align: center;">
+            <a href="/tickets" style="color: #ffdb88; text-decoration: none;">Voltar para Ingressos</a>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const statusEl = document.getElementById('status');
+            
+            // Botão para inicializar carrinho
+            document.getElementById('fixCart').addEventListener('click', function() {
+                try {
+                    // Criar um carrinho com ingressos padrão
+                    const cart = {
+                        1: 2, // 2 ingressos pista
+                        2: 1  // 1 ingresso VIP
+                    };
+                    
+                    // Salvar no localStorage
+                    localStorage.setItem('pirataFestivalCart', JSON.stringify(cart));
+                    
+                    // Verificar se foi salvo corretamente
+                    const savedCart = localStorage.getItem('pirataFestivalCart');
+                    const parsedCart = JSON.parse(savedCart);
+                    
+                    statusEl.innerHTML = `<span class="success">✅ Carrinho inicializado com sucesso!</span>\n\n${JSON.stringify(parsedCart, null, 2)}\n\nTotal de ingressos: ${Object.values(parsedCart).reduce((sum, qty) => sum + qty, 0)}`;
+                    
+                    // Adicionar botões de navegação após o sucesso
+                    statusEl.innerHTML += `\n\n<div style="margin-top: 15px;">
+                        <button class="btn btn-primary" onclick="window.location.href='/checkout'">Ir para Checkout</button>
+                        <button class="btn btn-secondary" onclick="window.location.href='/tickets'">Ir para Seleção de Ingressos</button>
+                    </div>`;
+                    
+                } catch (error) {
+                    statusEl.innerHTML = `<span class="error">❌ Erro ao inicializar carrinho:</span>\n\n${error.message}`;
+                }
+            });
+            
+            // Botão para verificar carrinho
+            document.getElementById('checkCart').addEventListener('click', function() {
+                try {
+                    const savedCart = localStorage.getItem('pirataFestivalCart');
+                    
+                    if (!savedCart) {
+                        statusEl.innerHTML = `<span class="error">❓ Carrinho não encontrado no localStorage.</span>`;
+                        return;
+                    }
+                    
+                    const parsedCart = JSON.parse(savedCart);
+                    const totalItems = Object.values(parsedCart).reduce((sum, qty) => sum + Number(qty), 0);
+                    
+                    statusEl.innerHTML = `<span class="success">📋 Estado atual do carrinho:</span>\n\n${JSON.stringify(parsedCart, null, 2)}\n\nTotal de ingressos: ${totalItems}`;
+                } catch (error) {
+                    statusEl.innerHTML = `<span class="error">❌ Erro ao verificar carrinho:</span>\n\n${error.message}`;
+                }
+            });
+            
+            // Botão para limpar carrinho
+            document.getElementById('clearCart').addEventListener('click', function() {
+                try {
+                    localStorage.removeItem('pirataFestivalCart');
+                    statusEl.innerHTML = `<span class="success">🗑️ Carrinho removido com sucesso!</span>`;
+                } catch (error) {
+                    statusEl.innerHTML = `<span class="error">❌ Erro ao limpar carrinho:</span>\n\n${error.message}`;
+                }
+            });
+        });
+    </script>
+</body>
+</html>

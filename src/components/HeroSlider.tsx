@@ -156,7 +156,7 @@ export default function HeroSlider() {
                 
                 {/* Botão de compra integrado no slider */}
                 <Link 
-                  href="/ingressos"
+                  href="/tickets"
                   className="inline-flex items-center justify-center gap-2 bg-[#ffdb88] text-[#050807] font-bold text-base md:text-lg px-8 md:px-10 py-3 md:py-4 rounded-md shadow-xl hover:-translate-y-1 hover:shadow-2xl hover:bg-white transition-all duration-300 mt-6 md:mt-8 animate-fadeIn animation-delay-600 animate-pulse"
                 >
                   COMPRAR INGRESSOS

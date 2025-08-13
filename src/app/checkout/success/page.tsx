@@ -56,32 +56,47 @@ export default function CheckoutSuccess() {
             </svg>
           </div>
           
-          <h1 className="heading-lg mb-4 animate-fadeIn">PEDIDO CONFIRMADO!</h1>
+          <h1 className="heading-lg mb-4 animate-fadeIn">PAGAMENTO CONFIRMADO!</h1>
+          
+          <div className="bg-green-900/30 border border-green-600 rounded-md p-4 mb-6 animate-fadeIn animation-delay-300">
+            <p className="text-green-400 font-bold text-xl mb-2">
+              Compra realizada com sucesso!
+            </p>
+            <p className="text-green-200">
+              O voucher de acesso ao evento será enviado para o seu e-mail nas próximas horas.
+            </p>
+          </div>
           
           <p className="text-text-secondary mb-6 animate-fadeIn animation-delay-300">
-            Seu pedido <span className="text-primary font-bold">#{orderId}</span> foi processado com sucesso. Em breve você receberá um e-mail com seu ingresso e informações adicionais.
+            Seu pedido <span className="text-primary font-bold">#{orderId || 'XXXX-XXXX'}</span> foi processado com sucesso e já está sendo preparado. Fique atento à sua caixa de entrada.
           </p>
           
           <div className="bg-[#0A0A0A] p-4 mb-8 rounded-lg border border-primary/20 animate-fadeIn animation-delay-300">
-            <h3 className="text-primary font-bold mb-2">Lembre-se:</h3>
+            <h3 className="text-primary font-bold mb-2">Informações Importantes:</h3>
             <ul className="text-left text-sm text-text-secondary space-y-2">
               <li className="flex items-start">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-primary mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                 </svg>
-                <span>O ingresso será enviado para o e-mail informado no cadastro</span>
+                <span>O voucher será enviado para o e-mail que você informou no cadastro nas próximas horas</span>
               </li>
               <li className="flex items-start">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-primary mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                 </svg>
-                <span>Apresente o QR code na entrada do evento, impresso ou no celular</span>
+                <span>Apresente o QR code do voucher na entrada do evento (impresso ou no celular)</span>
               </li>
               <li className="flex items-start">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-primary mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                 </svg>
-                <span>Documento com foto obrigatório para entrada no evento</span>
+                <span>Documento com foto é obrigatório para entrada no evento</span>
+              </li>
+              <li className="flex items-start">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-primary mr-2 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                <span>Caso não receba o voucher em até 24h, entre em contato conosco</span>
               </li>
             </ul>
           </div>
@@ -91,14 +106,17 @@ export default function CheckoutSuccess() {
               Voltar para a Página Inicial
             </Link>
             
-            <Link href="/ingressos" className="btn-outline w-full">
-              Ver Mais Ingressos
+            <Link href="/" className="btn-outline w-full">
+              Voltar para Home
             </Link>
           </div>
           
           <div className="mt-8 pt-6 border-t border-primary/20">
-            <p className="text-text-secondary text-sm">
+            <p className="text-text-secondary text-sm mb-2">
               Em caso de dúvidas, entre em contato pelo e-mail: <span className="text-primary">contato@pistapirata.com.br</span>
+            </p>
+            <p className="text-amber-400 text-sm font-bold">
+              Obrigado por comprar seu ingresso conosco! Nos vemos no evento!
             </p>
           </div>
         </div>

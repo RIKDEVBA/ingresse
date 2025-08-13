@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Inter, Teko } from "next/font/google";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import { CartProvider } from "@/components/CartProvider";
 import "./globals.css";
+
+// Removemos a importação dinâmica do layout raiz que é um Server Component
 
 const inter = Inter({
   subsets: ["latin"],
@@ -22,6 +25,8 @@ export const metadata: Metadata = {
   description: "Sistema de venda de ingressos para o Pirata Festival",
 };
 
+import ClientCartDebug from "@/components/ClientCartDebug";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -36,11 +41,16 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${teko.variable} antialiased min-h-screen flex flex-col bg-background text-text-primary`}
       >
-        <Header />
-        <main className="flex-grow relative z-10">
-          {children}
-        </main>
-        <Footer />
+        <CartProvider>
+          <Header />
+          <main className="flex-grow relative z-10">
+            {children}
+          </main>
+          <Footer />
+          
+          {/* Componente de depuração do carrinho como client component */}
+          <ClientCartDebug />
+        </CartProvider>
       </body>
     </html>
   );

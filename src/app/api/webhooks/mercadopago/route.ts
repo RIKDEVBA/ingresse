@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 
-const prisma = new PrismaClient();
+// Inicializa o cliente Prisma com opções adicionais para log
+const prisma = new PrismaClient({
+  log: ['query', 'info', 'warn', 'error'],
+});
 
 // Função para validar a assinatura do webhook do Mercado Pago
 function validateWebhookSignature(payload: any, signature: string | null) {
@@ -20,15 +23,34 @@ function validateWebhookSignature(payload: any, signature: string | null) {
 
 export async function POST(request: NextRequest) {
   try {
+    console.log('🔔 Webhook do Mercado Pago recebido');
+    
     // Pega a assinatura do cabeçalho
     const signature = request.headers.get('x-signature');
+    console.log(`🔐 Assinatura recebida: ${signature ? 'Sim' : 'Não'}`);
+    
+    // Verifica se a chave de webhook está configurada
+    if (!process.env.MERCADO_PAGO_WEBHOOK_SECRET) {
+      console.error('❌ MERCADO_PAGO_WEBHOOK_SECRET não está configurada no ambiente');
+    } else {
+      console.log('✅ MERCADO_PAGO_WEBHOOK_SECRET configurada');
+    }
+    
+    // Log dos headers para diagnóstico
+    const headers = Object.fromEntries(request.headers);
+    console.log('📋 Headers do webhook:', JSON.stringify(headers, null, 2));
+    
+    // Obtem o payload
     const payload = await request.json();
+    console.log('📦 Payload do webhook:', JSON.stringify(payload, null, 2));
 
     // Valida a assinatura (segurança)
     if (!validateWebhookSignature(payload, signature)) {
-      console.error('Webhook: assinatura inválida');
+      console.error('❌ Webhook: assinatura inválida');
       return NextResponse.json({ message: 'Assinatura inválida' }, { status: 401 });
     }
+    
+    console.log('✅ Assinatura do webhook validada com sucesso');
 
     // Verifica se é uma notificação de pagamento
     if (payload.action !== 'payment.created' && payload.action !== 'payment.updated') {
