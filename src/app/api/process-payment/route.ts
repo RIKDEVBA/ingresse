@@ -43,6 +43,10 @@ export async function POST(request: NextRequest) {
       }
     });
 
+    // Nota: Agora a redução do estoque é gerenciada pelo sistema de reservas
+    // Os ingressos já foram reservados quando o usuário chegou à página de checkout
+    // A reserva será confirmada ou liberada dependendo do resultado do pagamento
+
     // Prepara os dados para o Mercado Pago
     const items = cart.tickets.map((ticket: any) => ({
       id: ticket.id,

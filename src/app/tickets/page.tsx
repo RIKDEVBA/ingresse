@@ -3,19 +3,92 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/contexts/CartContext";
-import { FaPlus, FaMinus, FaInfoCircle } from "react-icons/fa";
+import { FaPlus, FaMinus } from "react-icons/fa";
+import { trackMetaEvent, trackGtagEvent } from "@/lib/tracking-events";
+import { usePaymentFees } from "@/hooks/usePaymentFees";
 
-const ingressosParaVenda = [
-    { id: 1, title: "INGRESSO PISTA (1º LOTE)", unit_price: 180.00 },
-    { id: 2, title: "INGRESSO VIP", unit_price: 250.00 },
-    { id: 3, title: "INGRESSO PREMIUM + OPEN BAR", unit_price: 400.00 },
-];
+interface TicketData {
+    id: string;
+    lotId: string;
+    ticketTypeId: string;
+    title: string;
+    basePrice: number;
+    feeAmount: number;
+    finalPrice: number;
+    unit_price: number;
+    quantityAvailable: number;
+    maxInstallments: number;
+    lotName: string;
+    ticketTypeName: string;
+    requiresVerification: boolean;
+}
 
 export default function SelectTickets() {
     const router = useRouter();
-    const { cartItems, total, updateQuantity, isLoaded } = useCart();
+    const { cartItems, total, updateQuantity, isLoaded, setAvailableTickets } = useCart();
+    const { fees, loading: feesLoading, pixFixed, calculateCreditCardFee, calculatePixFee, feeApplication } = usePaymentFees();
     const [isProcessing, setIsProcessing] = useState(false);
-    const [showDebugInfo, setShowDebugInfo] = useState(false);
+    const [tickets, setTickets] = useState<TicketData[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    // Buscar ingressos da API
+    useEffect(() => {
+        const fetchTickets = async () => {
+            try {
+                setLoading(true);
+                const response = await fetch('/api/tickets');
+                if (!response.ok) throw new Error('Erro ao carregar ingressos');
+                
+                const data = await response.json();
+                setTickets(data);
+                
+                // Atualizar os ingressos disponíveis no contexto do carrinho
+                setAvailableTickets(data);
+                
+                // Rastrear evento ViewContent quando os ingressos são carregados
+                if (data.length > 0) {
+                    // Dados para rastreamento
+                    const viewContentData = {
+                        content_type: 'product_group',
+                        content_ids: data.map((ticket: TicketData) => ticket.id),
+                        contents: data.map((ticket: TicketData) => ({
+                            id: ticket.id,
+                            quantity: 1,
+                            item_price: ticket.finalPrice,
+                            title: ticket.title
+                        })),
+                        currency: 'BRL',
+                    };
+                    
+                    // Rastrear no Meta Pixel
+                    trackMetaEvent('ViewContent', viewContentData);
+                    
+                    // Rastrear no Google Analytics
+                    trackGtagEvent('view_item_list', {
+                        items: data.map((ticket: TicketData) => ({
+                            id: ticket.id,
+                            name: ticket.title,
+                            price: ticket.finalPrice,
+                            category: 'tickets',
+                            variant: ticket.lotName || 'default',
+                            list_position: 1,
+                            quantity: 1
+                        }))
+                    });
+                    
+                    console.log('🔍 Evento ViewContent rastreado para lista de ingressos');
+                }
+            } catch (err) {
+                setError('Erro ao carregar ingressos');
+                console.error(err);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchTickets();
+    }, [setAvailableTickets]);
 
     useEffect(() => {
         // Forçar re-renderização quando o contexto estiver carregado
@@ -25,7 +98,26 @@ export default function SelectTickets() {
         }
     }, [isLoaded]);
 
-    const getQuantity = (id: number) => cartItems.find(item => item.id === id)?.quantity || 0;
+    const getQuantity = (id: string) => cartItems.find(item => item.id === id)?.quantity || 0;
+
+    // Calcular valor base total (sem taxa de conveniência)
+    const getBaseTotal = () => {
+        return cartItems.reduce((sum, item) => {
+            // Usar basePrice se disponível, senão usar unit_price - feeAmount, senão unit_price
+            let basePrice = item.basePrice;
+            
+            if (!basePrice || basePrice === 0) {
+                if (item.feeAmount) {
+                    basePrice = item.unit_price - item.feeAmount;
+                } else {
+                    // Se não temos feeAmount, assumir que é cerca de R$ 3 (taxa de conveniência padrão)
+                    basePrice = item.unit_price - 3.00;
+                }
+            }
+            
+            return sum + (basePrice * item.quantity);
+        }, 0);
+    };
 
     // Função para continuar para o checkout
     const handleContinue = async () => {
@@ -79,79 +171,188 @@ export default function SelectTickets() {
                 </div>
             )}
             
-            <div className="w-full flex justify-center items-center p-8 min-h-[calc(100vh-300px)]"> 
-                <div className="p-6 bg-[#000000]/70 text-white rounded-md w-full max-w-[450px] backdrop-blur-md border border-gray-800">
-                    <div className="flex justify-between items-center pb-2 border-b border-gray-700">
-                        <h2 className="text-xl font-bold">INGRESSOS</h2>
-                        <button 
-                            onClick={() => setShowDebugInfo(!showDebugInfo)}
-                            className="text-gray-400 hover:text-amber-400"
-                            title="Informações de depuração"
-                        >
-                            <FaInfoCircle />
-                        </button>
+            <div className="w-full flex justify-center items-center p-4 sm:p-8 min-h-[calc(100vh-300px)]"> 
+                <div className="p-4 sm:p-6 bg-[#000000]/70 text-white rounded-md w-full max-w-[450px] backdrop-blur-md border border-amber-500/30">
+                    <div className="flex justify-between items-center pb-2 border-b border-amber-500/30">
+                        <h2 className="text-xl font-bold text-amber-400">INGRESSOS</h2>
                     </div>
                     
-                    {/* Informações de debug */}
-                    {showDebugInfo && (
-                        <div className="mt-2 mb-4 p-3 bg-gray-900 rounded-md text-xs">
-                            <p>Contexto carregado: {isLoaded ? 'Sim' : 'Não'}</p>
-                            <p>Items no carrinho: {cartItems.length}</p>
-                            <p>LocalStorage: {typeof window !== 'undefined' && localStorage.getItem('pirataFestivalCart') ? 'Presente' : 'Vazio'}</p>
+                    {/* Loading state */}
+                    {loading && (
+                        <div className="text-center py-4">
+                            <div className="text-amber-400">Carregando ingressos...</div>
                         </div>
                     )}
                     
-                    <div className="flex flex-col space-y-4 mt-4">
-                        {ingressosParaVenda.map(ing => {
-                            const quantity = getQuantity(ing.id);
-                            return (
-                                <div key={ing.id} className="flex justify-between items-center">
-                                    <div>
-                                        <p className="font-bold">{ing.title}</p>
-                                        <p className="text-gray-300">R$ {ing.unit_price.toFixed(2)}</p>
+                    {/* Error state */}
+                    {error && (
+                        <div className="text-center py-4">
+                            <div className="text-red-400">{error}</div>
+                        </div>
+                    )}
+                    
+                    {/* Tickets list - LAYOUT MOBILE CORRIGIDO */}
+                    {!loading && !error && (
+                        <div className="flex flex-col space-y-2 mt-4">
+                            {tickets.map(ticket => {
+                                const quantity = getQuantity(ticket.id);
+                                return (
+                                    <div key={ticket.id} className="flex justify-between items-center border border-amber-500/20 rounded-md p-3 gap-3">
+                                        <div className="flex-1 min-w-0">
+                                            {/* Título do ingresso - sem lote separado */}
+                                            <div className="mb-1">
+                                                <p className="text-sm sm:text-base font-bold text-amber-300 uppercase leading-tight">{ticket.title}</p>
+                                            </div>
+                                            {/* Preço */}
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="text-lg font-bold text-amber-300">R$ {ticket.basePrice.toFixed(2)}</span>
+                                                <span className="text-xs text-gray-400 whitespace-nowrap">(+ R$ {ticket.feeAmount.toFixed(2)} taxa)</span>
+                                            </div>
+                                        </div>
+                                        {/* Controles de quantidade - sempre à direita */}
+                                        <div className="flex items-center bg-black/50 rounded-full flex-shrink-0">
+                                            <button 
+                                                aria-label="Remover" 
+                                                className="w-8 h-8 flex items-center justify-center rounded-full text-amber-400 hover:bg-amber-500/20 text-sm"
+                                                onClick={() => updateQuantity(ticket.id, quantity - 1)}
+                                                disabled={!isLoaded}
+                                            >
+                                                <FaMinus />
+                                            </button>
+                                            <span className="w-8 text-center font-bold text-amber-300 text-sm">{quantity}</span>
+                                            <button 
+                                                aria-label="Adicionar" 
+                                                className="w-8 h-8 flex items-center justify-center rounded-full text-amber-400 hover:bg-amber-500/20 text-sm"
+                                                onClick={() => {
+                                                    if (quantity < ticket.quantityAvailable) {
+                                                        updateQuantity(ticket.id, quantity + 1);
+                                                        
+                                                        // Rastrear evento AddToCart quando adiciona ingresso
+                                                        if (quantity === 0) {
+                                                            // Apenas rastrear na primeira adição (0 -> 1)
+                                                            trackMetaEvent('AddToCart', {
+                                                                content_type: 'product',
+                                                                content_ids: [ticket.id],
+                                                                contents: [{
+                                                                    id: ticket.id,
+                                                                    quantity: 1,
+                                                                    item_price: ticket.finalPrice
+                                                                }],
+                                                                value: ticket.finalPrice,
+                                                                currency: 'BRL'
+                                                            });
+                                                            
+                                                            trackGtagEvent('add_to_cart', {
+                                                                items: [{
+                                                                    id: ticket.id,
+                                                                    name: ticket.title,
+                                                                    price: ticket.finalPrice,
+                                                                    category: 'tickets',
+                                                                    variant: ticket.lotName || 'default',
+                                                                    quantity: 1
+                                                                }],
+                                                                value: ticket.finalPrice,
+                                                                currency: 'BRL'
+                                                            });
+                                                            
+                                                            console.log('🔍 Evento AddToCart rastreado para:', ticket.title);
+                                                        }
+                                                        
+                                                        console.log(`Ingresso ${ticket.id} adicionado, nova quantidade: ${quantity + 1}`);
+                                                    } else {
+                                                        alert('Quantidade não disponível para este ingresso');
+                                                    }
+                                                }}
+                                                disabled={!isLoaded || quantity >= ticket.quantityAvailable}
+                                            >
+                                                <FaPlus />
+                                            </button>
+                                        </div>
                                     </div>
-                                    <div className="flex items-center bg-black/50 rounded-full">
-                                        <button 
-                                            aria-label="Remover" 
-                                            className="w-8 h-8 flex items-center justify-center rounded-full"
-                                            onClick={() => updateQuantity(ing.id, quantity - 1)}
-                                            disabled={!isLoaded}
-                                        >
-                                            <FaMinus />
-                                        </button>
-                                        <span className="w-8 text-center font-bold">{quantity}</span>
-                                        <button 
-                                            aria-label="Adicionar" 
-                                            className="w-8 h-8 flex items-center justify-center rounded-full"
-                                            onClick={() => {
-                                                updateQuantity(ing.id, quantity + 1);
-                                                console.log(`Ingresso ${ing.id} adicionado, nova quantidade: ${quantity + 1}`);
-                                            }}
-                                            disabled={!isLoaded}
-                                        >
-                                            <FaPlus />
-                                        </button>
-                                    </div>
+                                );
+                            })}
+                            
+                            {tickets.length === 0 && (
+                                <div className="text-center py-8 text-gray-400">
+                                    Nenhum ingresso disponível no momento
                                 </div>
-                            );
-                        })}
-                    </div>
-                    <hr className="my-6 border-gray-700" />
-                    <div className="p-4 bg-black/50 rounded-md">
-                        <h3 className="text-sm font-bold mb-2">RESUMO DA COMPRA</h3>
+                            )}
+                        </div>
+                    )}
+                    <hr className="my-4 border-amber-500/30" />
+                    <div className="p-3 bg-black/50 rounded-md border border-amber-500/20">
+                        <h3 className="text-sm font-bold mb-3 text-amber-400">RESUMO DA COMPRA</h3>
                         {cartItems.length > 0 ? (
                             <>
-                                {cartItems.map(item => (
-                                    <div key={item.id} className="flex justify-between text-sm">
-                                        <span>{item.quantity}x {item.title}</span>
-                                        <span>R$ {(item.quantity * item.unit_price).toFixed(2)}</span>
-                                    </div>
-                                ))}
-                                <hr className="my-2 border-gray-600" />
-                                <div className="flex justify-between items-center">
-                                    <span className="text-lg font-bold">TOTAL</span>
-                                    <span className="text-xl font-bold">R$ {total.toFixed(2)}</span>
+                                {/* Lista de itens no carrinho - COMPACTA */}
+                                <div className="space-y-1.5">
+                                    {cartItems.map(item => (
+                                        <div key={item.id} className="flex justify-between text-xs">
+                                            <span>{item.quantity}x {item.title}</span>
+                                            <span>R$ {(item.quantity * (item.basePrice || 50)).toFixed(2)}</span>
+                                        </div>
+                                    ))}
                                 </div>
+                                <hr className="my-2 border-amber-500/30" />
+
+                                {/* Detalhamento de Subtotal e Taxas - COMPACTO */}
+                                <div className="space-y-1 text-xs">
+                                    <div className="flex justify-between">
+                                        <span>Subtotal ingressos:</span>
+                                        <span>R$ {cartItems.reduce((acc, item) => acc + ((item.basePrice || 50) * item.quantity), 0).toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>Taxas de Serviço:</span>
+                                        <span>+ R$ {cartItems.reduce((acc, item) => acc + ((item.feeAmount || 4) * item.quantity), 0).toFixed(2)}</span>
+                                    </div>
+                                </div>
+                                <hr className="my-2 border-amber-500/30" />
+
+                                {/* TOTAIS FINAIS - ULTRA COMPACTO */}
+                                <div className="space-y-2 mt-3">
+                                    <div className="bg-gradient-to-r from-green-900/30 to-green-800/30 border border-green-500/40 rounded-lg p-3">
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex items-center space-x-2">
+                                                <span className="text-lg">🏦</span>
+                                                <div>
+                                                    <span className="text-sm font-bold text-green-400">PIX</span>
+                                                    <div className="text-xs text-green-300">💰 Economia: R$ {(() => {
+                                                        const baseTotal = cartItems.reduce((acc, item) => acc + ((item.basePrice || 50) * item.quantity), 0);
+                                                        const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+                                                        const pixFee = calculatePixFee(baseTotal, totalQuantity);
+                                                        const pixTotal = baseTotal + pixFee;
+                                                        const economia = total - pixTotal;
+                                                        return economia.toFixed(2);
+                                                    })()}</div>
+                                                </div>
+                                            </div>
+                                            <div className="text-lg font-bold text-green-400">
+                                                R$ {(() => {
+                                                    const baseTotal = cartItems.reduce((acc, item) => acc + ((item.basePrice || 50) * item.quantity), 0);
+                                                    const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+                                                    const pixFee = calculatePixFee(baseTotal, totalQuantity);
+                                                    return (baseTotal + pixFee).toFixed(2);
+                                                })()}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-gradient-to-r from-amber-900/30 to-yellow-800/30 border border-amber-500/40 rounded-lg p-3">
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex items-center space-x-2">
+                                                <span className="text-lg">💳</span>
+                                                <div>
+                                                    <span className="text-sm font-bold text-amber-400">Cartão</span>
+                                                    <div className="text-xs text-amber-300">Até 12x com taxa</div>
+                                                </div>
+                                            </div>
+                                            <div className="text-lg font-bold text-amber-400">
+                                                R$ {total.toFixed(2)}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-2 leading-tight">O desconto PIX será aplicado na finalização do Mercado Pago.</p>
                             </>
                         ) : (
                             <p className="text-gray-400 italic">Seu carrinho está vazio.</p>
@@ -163,7 +364,7 @@ export default function SelectTickets() {
                         className={`w-full mt-6 py-3 px-4 rounded-md font-bold ${
                             cartItems.length === 0 || isProcessing || !isLoaded
                             ? 'bg-gray-600 cursor-not-allowed' 
-                            : 'bg-[#ffdb88] text-black hover:bg-[#ffc75f] transition-colors'
+                            : 'bg-gradient-to-r from-amber-500 to-yellow-500 text-black hover:from-amber-600 hover:to-yellow-600 transition-colors'
                         }`}
                         onClick={handleContinue}
                         disabled={cartItems.length === 0 || isProcessing || !isLoaded}

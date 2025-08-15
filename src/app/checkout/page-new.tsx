@@ -1,0 +1,187 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useCart } from '@/contexts/CartContext';
+
+export default function CheckoutPage() {
+  const router = useRouter();
+  const { cartItems, total, customerInfo, setCustomerInfo, getCartForApi, clearCart } = useCart();
+  
+  const [formErrors, setFormErrors] = useState({ nomeCompleto: '', email: '', cpf: '' });
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Efeito para redirecionar se o carrinho estiver vazio após a hidratação da página
+  useEffect(() => {
+    if (cartItems.length === 0) {
+      alert("Seu carrinho está vazio. Por favor, selecione um ingresso para continuar.");
+      router.replace('/tickets');
+    }
+  }, [cartItems, router]);
+
+  if (cartItems.length === 0) {
+    return (
+      <div className="h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setCustomerInfo({ ...customerInfo, [e.target.name]: e.target.value });
+    if (formErrors[e.target.name as keyof typeof formErrors]) {
+      setFormErrors(prev => ({ ...prev, [e.target.name]: '' }));
+    }
+  };
+
+  const validateForm = (): boolean => {
+    const errors = { nomeCompleto: '', email: '', cpf: '' };
+    let isValid = true;
+    if (!customerInfo.nomeCompleto.trim() || customerInfo.nomeCompleto.trim().split(' ').length < 2) {
+      errors.nomeCompleto = 'Por favor, insira seu nome e sobrenome.'; isValid = false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerInfo.email)) {
+      errors.email = 'Formato de e-mail inválido.'; isValid = false;
+    }
+    if (!/^\d{11}$/.test(customerInfo.cpf.replace(/\D/g, ''))) {
+      errors.cpf = 'CPF deve conter 11 dígitos numéricos.'; isValid = false;
+    }
+    setFormErrors(errors);
+    return isValid;
+  };
+
+  async function handlePayment() {
+    if (!validateForm()) {
+      alert("Por favor, corrija os campos em vermelho antes de continuar.");
+      return;
+    }
+    
+    setIsLoading(true);
+    
+    try {
+      const response = await fetch('/api/checkout/create-preference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(getCartForApi()),
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || 'Falha ao criar preferência de pagamento.');
+      }
+      
+      clearCart(); // Limpa o carrinho antes de redirecionar
+      window.location.href = data.redirectUrl;
+    } catch (err: any) {
+      alert(`Erro ao iniciar pagamento: ${err.message}`);
+      setIsLoading(false);
+    }
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-2xl font-bold mb-8">Finalizar Compra</h1>
+        
+        {/* Resumo do pedido */}
+        <div className="bg-surface rounded-lg border border-gray-700 p-6 mb-8">
+          <h2 className="text-xl font-semibold mb-4">1. Resumo do seu Pedido</h2>
+          
+          {cartItems.map(item => (
+            <div key={item.id} className="flex justify-between mb-2">
+              <span>{item.quantity}x {item.title}</span>
+              <span>R$ {(item.quantity * item.unit_price).toFixed(2)}</span>
+            </div>
+          ))}
+          
+          <div className="border-t border-gray-700 my-4"></div>
+          
+          <div className="flex justify-between">
+            <span className="text-lg font-bold">TOTAL</span>
+            <span className="text-xl font-bold text-[#ffdb88]">R$ {total.toFixed(2)}</span>
+          </div>
+        </div>
+        
+        {/* Dados do cliente */}
+        <div className="bg-surface rounded-lg border border-gray-700 p-6 mb-8">
+          <h2 className="text-xl font-semibold mb-4">2. Seus Dados (para o voucher)</h2>
+          
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Nome Completo</label>
+              <input 
+                type="text" 
+                name="nomeCompleto"
+                value={customerInfo.nomeCompleto}
+                onChange={handleInputChange}
+                className="w-full px-4 py-2 bg-[#1A1A1A] border border-gray-700 rounded-md"
+              />
+              {formErrors.nomeCompleto && (
+                <p className="mt-1 text-red-500 text-sm">{formErrors.nomeCompleto}</p>
+              )}
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium mb-1">E-mail</label>
+              <input 
+                type="email" 
+                name="email"
+                value={customerInfo.email}
+                onChange={handleInputChange}
+                className="w-full px-4 py-2 bg-[#1A1A1A] border border-gray-700 rounded-md"
+              />
+              {formErrors.email && (
+                <p className="mt-1 text-red-500 text-sm">{formErrors.email}</p>
+              )}
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium mb-1">CPF</label>
+              <input 
+                type="text" 
+                name="cpf"
+                value={customerInfo.cpf}
+                onChange={handleInputChange}
+                placeholder="Apenas números"
+                className="w-full px-4 py-2 bg-[#1A1A1A] border border-gray-700 rounded-md"
+              />
+              {formErrors.cpf && (
+                <p className="mt-1 text-red-500 text-sm">{formErrors.cpf}</p>
+              )}
+            </div>
+          </div>
+        </div>
+        
+        {/* Botões de ação */}
+        <div className="flex flex-col space-y-3">
+          <button 
+            onClick={handlePayment}
+            disabled={isLoading}
+            className={`w-full py-3 px-4 flex items-center justify-center rounded-md font-bold ${
+              isLoading 
+              ? 'bg-gray-600 cursor-not-allowed' 
+              : 'bg-[#ffdb88] text-black hover:bg-[#ffc75f] transition-colors'
+            }`}
+          >
+            {isLoading ? (
+              <>
+                <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-black mr-2"></div>
+                Processando...
+              </>
+            ) : (
+              'Ir para Pagamento Seguro'
+            )}
+          </button>
+          
+          <Link href="/tickets">
+            <button className="w-full py-2 px-4 border border-gray-700 hover:bg-[#1A1A1A] transition-colors rounded-md">
+              Voltar e editar pedido
+            </button>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

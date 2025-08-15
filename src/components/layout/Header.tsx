@@ -21,13 +21,7 @@ export default function Header() {
       <div className="container mx-auto px-4">
         <div className="flex justify-center items-center py-4 md:py-5">
           {/* Logo pequeno para o header (opcional) */}
-          <Link href="/" className="absolute left-4 md:left-6 lg:left-8">
-            <img 
-              src="/images/logo-simbolo.png" 
-              alt="Logo Pirata Festival" 
-              className="w-8 h-auto hidden md:block" 
-            />
-          </Link>
+          {/* Logo removida do header principal */}
           
           {/* Navegação Unificada (Desktop e Mobile) */}
           <nav className="flex items-center justify-center w-full">
@@ -39,10 +33,12 @@ export default function Header() {
                     className={`
                       ${isActive(item.href) 
                         ? 'text-primary font-semibold' 
-                        : 'text-text-primary hover:text-primary'
+                        : item.highlight
+                          ? 'text-background hover:text-background'  // Texto branco para o botão de ingressos
+                          : 'text-text-primary hover:text-primary'
                       } 
                       ${item.highlight 
-                        ? 'btn-primary shadow-lg hover:shadow-xl' 
+                        ? 'btn-primary shadow-lg hover:shadow-xl hover:bg-[#ffc75f]' 
                         : 'transition-colors hover:scale-105'
                       }
                       font-medium text-sm md:text-base whitespace-nowrap px-2 py-1 md:py-2

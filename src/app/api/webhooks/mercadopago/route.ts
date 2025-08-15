@@ -77,6 +77,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Pedido não encontrado' }, { status: 404 });
     }
 
+    // Busca informações detalhadas do pagamento na API do MercadoPago
+    let paymentDetails = null;
+    try {
+      const mpAccessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+      if (mpAccessToken) {
+        const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+          headers: {
+            'Authorization': `Bearer ${mpAccessToken}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (paymentResponse.ok) {
+          paymentDetails = await paymentResponse.json();
+          console.log('📊 Detalhes do pagamento obtidos:', JSON.stringify({
+            payment_method_id: paymentDetails.payment_method_id,
+            payment_type_id: paymentDetails.payment_type_id,
+            issuer_id: paymentDetails.payment_method?.issuer_id,
+            installments: paymentDetails.installments
+          }, null, 2));
+        } else {
+          console.warn(`⚠️ Não foi possível obter detalhes do pagamento ${paymentId}: ${paymentResponse.status}`);
+        }
+      }
+    } catch (error) {
+      console.error('Erro ao buscar detalhes do pagamento:', error);
+    }
+
     // Mapeia o status do pagamento do Mercado Pago para o nosso sistema
     let orderStatus;
     switch (payload.data.status) {
@@ -95,46 +123,155 @@ export async function POST(request: NextRequest) {
     }
 
     // Atualiza o status do pedido
+    const updateData: any = {
+      paymentStatus: orderStatus,
+      reservationStatus: orderStatus === 'approved' ? 'confirmed' : 
+                        (orderStatus === 'rejected' || orderStatus === 'refunded') ? 'released' : 'pending'
+    };
+
+    // Adiciona informações do meio de pagamento se disponíveis
+    if (paymentDetails) {
+      updateData.paymentMethodId = paymentDetails.payment_method_id;
+      updateData.paymentTypeId = paymentDetails.payment_type_id;
+      updateData.issuerId = paymentDetails.payment_method?.issuer_id?.toString();
+      updateData.installments = paymentDetails.installments;
+      
+      console.log('💾 Salvando informações do meio de pagamento:', updateData);
+    }
+
     await prisma.order.update({
       where: {
         id: order.id
       },
-      data: {
-        paymentStatus: orderStatus
-      }
+      data: updateData
     });
 
     // Se o pagamento foi aprovado, atualiza o estoque de ingressos
     if (orderStatus === 'approved') {
-      // Para cada item do pedido, decrementa a quantidade disponível
-      for (const item of order.items) {
-        await prisma.ticketType.update({
-          where: {
-            id: item.ticketTypeId
-          },
-          data: {
-            quantityAvailable: {
-              decrement: item.quantity
-            }
+      // As reservas já foram contabilizadas no estoque, então apenas
+      // precisamos confirmar a venda removendo as reservas sem devolver
+      // as quantidades ao estoque
+      
+      // Verificar se há uma reserva associada a este pedido
+      const reservationId = payload.external_reference;
+      if (reservationId) {
+        try {
+          // Remover as reservas sem incrementar as quantidades
+          const reservations = await prisma.ticketReservation.findMany({
+            where: { reservationId }
+          });
+          
+          if (reservations.length > 0) {
+            console.log(`Confirmando reserva ${reservationId} para o pedido ${order.id}`);
+            
+            await prisma.$transaction(async (tx) => {
+              for (const reservation of reservations) {
+                // Apenas excluir a reserva, sem devolver ao estoque
+                await tx.ticketReservation.delete({
+                  where: { id: reservation.id }
+                });
+              }
+            });
           }
-        });
+        } catch (error) {
+          console.error(`Erro ao confirmar reserva para o pedido ${order.id}:`, error);
+        }
       }
 
       // Se for uma compra de pré-venda, atualiza o status do cadastro
       if (order.customerDocument) {
-        await prisma.preSaleSignup.updateMany({
+        const updatedSignups = await prisma.preSaleSignup.updateMany({
           where: {
-            documentId: order.customerDocument,
-            purchaseStatus: 'pending'
+            documentId: order.customerDocument.replace(/\D/g, ''),
+            purchaseStatus: 'PENDING'
           },
           data: {
-            purchaseStatus: 'purchased'
+            purchaseStatus: 'COMPLETED',
+            updatedAt: new Date()
           }
         });
+
+        if (updatedSignups.count > 0) {
+          console.log(`✅ Status de pré-venda atualizado para o documento ${order.customerDocument}`);
+        }
       }
 
       // Em um cenário real, aqui seria enviado o e-mail com o ingresso
       console.log(`Enviando e-mail com voucher para ${order.customerEmail}`);
+    }
+    // Se o pagamento estiver pendente, estender o prazo da reserva
+    else if (orderStatus === 'pending') {
+      // Para pagamentos pendentes (como boleto ou PIX aguardando), estendemos o prazo da reserva
+      const reservationId = payload.external_reference;
+      if (reservationId) {
+        try {
+          const reservations = await prisma.ticketReservation.findMany({
+            where: { reservationId }
+          });
+          
+          if (reservations.length > 0) {
+            console.log(`Estendendo reserva ${reservationId} para o pedido ${order.id} pendente`);
+            
+            // Calcular uma nova data de expiração (24 horas a partir de agora)
+            const newExpiryDate = new Date();
+            newExpiryDate.setHours(newExpiryDate.getHours() + 24);
+            
+            await prisma.$transaction(async (tx) => {
+              for (const reservation of reservations) {
+                // Atualizar a data de expiração da reserva
+                await tx.ticketReservation.update({
+                  where: { id: reservation.id },
+                  data: { expiresAt: newExpiryDate }
+                });
+              }
+            });
+            
+            console.log(`Reserva ${reservationId} estendida até ${newExpiryDate.toISOString()}`);
+          } else {
+            console.log(`Nenhuma reserva encontrada para o pedido pendente ${order.id}`);
+          }
+        } catch (error) {
+          console.error(`Erro ao estender reserva para o pedido pendente ${order.id}:`, error);
+        }
+      }
+    }
+    // Se o pagamento foi rejeitado ou cancelado, liberar a reserva
+    else if (orderStatus === 'rejected' || orderStatus === 'refunded') {
+      const reservationId = payload.external_reference;
+      if (reservationId) {
+        try {
+          const reservations = await prisma.ticketReservation.findMany({
+            where: { reservationId }
+          });
+          
+          if (reservations.length > 0) {
+            console.log(`Liberando reserva ${reservationId} para o pedido ${order.id} rejeitado/reembolsado`);
+            
+            await prisma.$transaction(async (tx) => {
+              for (const reservation of reservations) {
+                // Devolver a quantidade ao estoque
+                await tx.ticketType.update({
+                  where: { id: reservation.ticketTypeId },
+                  data: {
+                    quantityAvailable: {
+                      increment: reservation.quantity
+                    }
+                  }
+                });
+                
+                // Remover a reserva
+                await tx.ticketReservation.delete({
+                  where: { id: reservation.id }
+                });
+              }
+            });
+            
+            console.log(`Reserva ${reservationId} liberada e estoque restaurado`);
+          }
+        } catch (error) {
+          console.error(`Erro ao liberar reserva para o pedido ${order.id}:`, error);
+        }
+      }
     }
 
     return NextResponse.json({ message: 'OK' }, { status: 200 });

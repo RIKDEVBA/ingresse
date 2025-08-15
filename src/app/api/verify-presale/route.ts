@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     const preSaleSignup = await prisma.preSaleSignup.findFirst({
       where: {
         documentId: cleanDocumentId,
-        purchaseStatus: 'pending', // Só permite acesso se ainda não comprou
+        purchaseStatus: 'PENDING', // Só permite acesso se ainda não comprou (status atualizado)
       },
       include: {
         lot: true, // Inclui informações do lote para verificar status
@@ -48,10 +48,12 @@ export async function POST(request: NextRequest) {
       { 
         document_id: cleanDocumentId, 
         pre_sale_id: preSaleSignup.id,
-        lot_id: preSaleSignup.lotId 
+        lot_id: preSaleSignup.lotId,
+        name: preSaleSignup.fullName,
+        email: preSaleSignup.email
       }, 
       process.env.NEXTAUTH_SECRET || 'fallback_secret_key',
-      { expiresIn: '30m' } // Token expira em 30 minutos
+      { expiresIn: '2h' } // Token expira em 2 horas para dar tempo suficiente
     );
 
     return NextResponse.json({ 

@@ -3,17 +3,29 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { useCart } from '@/contexts/CartContext';
+import { trackMetaEvent, trackGtagEvent, trackGoogleAdsConversion } from '@/lib/tracking-events';
 
 export default function CheckoutSuccess() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams?.get('orderId');
+  const total = searchParams?.get('total');
   const [showConfetti, setShowConfetti] = useState(true);
+  const { clearCart, isLoaded } = useCart();
 
-  // Removido o redirecionamento automático
-
-  // Limpa o carrinho após compra bem-sucedida
+  // Limpa o carrinho após compra bem-sucedida e dispara eventos de rastreamento
   useEffect(() => {
+    // Limpar qualquer flag de redirecionamento
+    localStorage.removeItem('redirectingToPayment');
+    
+    // Aguardar o contexto do carrinho ser carregado
+    if (!isLoaded) return;
+    
+    // Limpar o carrinho usando o contexto
+    clearCart();
+    
+    // Limpar qualquer armazenamento adicional
     sessionStorage.removeItem('cart');
     sessionStorage.removeItem('presale_token');
     
@@ -22,8 +34,42 @@ export default function CheckoutSuccess() {
       setShowConfetti(false);
     }, 8000);
     
+    // Rastrear evento de compra concluída
+    if (total) {
+      const orderValue = parseFloat(total);
+      
+      // Evitar rastreamento se o valor não for válido
+      if (!isNaN(orderValue) && orderValue > 0) {
+        // Dados da compra
+        const purchaseData = {
+          value: orderValue,
+          currency: 'BRL',
+          transaction_id: orderId || 'unknown',
+        };
+        
+        // Rastrear no Meta Pixel
+        trackMetaEvent('Purchase', purchaseData);
+        
+        // Rastrear no Google Analytics
+        trackGtagEvent('purchase', {
+          ...purchaseData,
+          items: [],  // Idealmente teríamos os itens do pedido aqui
+          shipping: 0,
+          tax: 0,
+        });
+        
+        // Rastrear conversão no Google Ads (se configurado)
+        const googleAdsId = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID;
+        if (googleAdsId) {
+          trackGoogleAdsConversion(googleAdsId, undefined, purchaseData);
+        }
+        
+        console.log('🔍 Evento de compra rastreado:', purchaseData);
+      }
+    }
+    
     return () => clearTimeout(timer);
-  }, []);
+  }, [isLoaded, clearCart, orderId, total]);
 
   return (
     <div className="container mx-auto px-4 py-16 relative">

@@ -14,18 +14,12 @@ export default function Home() {
       </section>
       
       {/* Benefits Section - com espaçamento vertical otimizado */}
-      <section className="pt-10 md:pt-16 pb-16 relative overflow-hidden">
+      <section className="pt-4 md:pt-8 pb-16 relative overflow-hidden">
         <div className="container mx-auto px-4 relative z-10">
-          <h2 className="font-teko text-3xl md:text-4xl lg:text-5xl font-bold tracking-wider text-center mb-4 text-[#ffdb88]">VANTAGENS DA COMPRA ONLINE</h2>
+          <h2 className="font-teko text-3xl md:text-4xl lg:text-5xl font-bold tracking-wider text-center mb-4 text-[#ffdb88]">VANTAGENS DA COMPRA ANTECIPADA</h2>
           <p className="text-gray-200 text-center max-w-2xl mx-auto mb-10 text-base">
-            Compre seus ingressos com facilidade e segurança para a melhor experiência musical ancestral do Brasil
+            Compre seus ingressos com facilidade e segurança para a melhor experiência musical ancestral da Bahia
           </p>
-          
-          <Link href="/tickets" className="flex justify-center">
-            <button className="bg-[#ffdb88] text-[#050807] font-bold px-8 py-3 rounded-md shadow-lg hover:-translate-y-0.5 hover:shadow-2xl transition-all duration-300 whitespace-nowrap text-lg mb-10">
-              COMPRAR INGRESSOS AGORA
-            </button>
-          </Link>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-7xl mx-auto">
             <div className="bg-[#1A1A1A]/80 backdrop-blur-md rounded-2xl border border-[#ffdb88]/10 p-5 md:p-6 lg:px-8 lg:py-8 shadow-2xl hover:-translate-y-1 transition-all duration-300">
@@ -52,7 +46,7 @@ export default function Home() {
                 <h3 className="font-teko text-2xl md:text-3xl font-semibold tracking-wide text-white">Pagamento Flexível</h3>
               </div>
               <p className="text-gray-300 lg:text-base leading-relaxed text-center">
-                Pague como preferir: cartão de crédito em até 12x, débito, Pix ou boleto. Transações 100% seguras.
+                Pague como preferir: cartão de crédito em até 10x, débito, Pix ou boleto. Transações 100% seguras.
               </p>
             </div>
             
@@ -70,6 +64,13 @@ export default function Home() {
               </p>
             </div>
           </div>
+
+          {/* Botão Comprar Ingressos Agora movido para baixo dos cards */}
+          <Link href="/tickets" className="flex justify-center mt-10">
+            <button className="bg-[#ffdb88] text-[#050807] font-bold px-8 py-3 rounded-md shadow-lg hover:-translate-y-0.5 hover:shadow-2xl transition-all duration-300 whitespace-nowrap text-lg">
+              COMPRAR INGRESSOS AGORA
+            </button>
+          </Link>
         </div>
       </section>
 

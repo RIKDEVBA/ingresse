@@ -124,7 +124,7 @@ export default function HeroSlider() {
             `}
           >
             {/* Imagem do slide com fallback e uma sutil camada escura */}
-            <div className="absolute inset-0 w-full h-full bg-[#050807] overflow-hidden">
+            <div className="absolute inset-0 w-full h-full bg-[#050807] overflow-hidden aspect-video">
               <img 
                 src={slide.image} 
                 alt={`${slide.title} ${slide.subtitle}`}

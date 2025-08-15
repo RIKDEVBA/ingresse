@@ -28,11 +28,21 @@ module.exports = {
       },
       animation: {
         'button-hover': 'button-hover 0.2s ease-in-out',
+        'fade-in': 'fade-in 0.3s ease-in-out',
+        'pulse-once': 'pulse-once 1s cubic-bezier(0.4, 0, 0.6, 1)',
       },
       keyframes: {
         'button-hover': {
           '0%': { transform: 'translateY(0)' },
           '100%': { transform: 'translateY(-2px)' },
+        },
+        'fade-in': {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        'pulse-once': {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.7' },
         }
       },
     },

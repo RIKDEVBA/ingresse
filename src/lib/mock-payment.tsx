@@ -158,7 +158,7 @@ export const MockCardForm = ({
           <option value={2}>2x</option>
           <option value={3}>3x</option>
           <option value={6}>6x</option>
-          <option value={12}>12x</option>
+          <option value={10}>10x</option>
         </select>
       </div>
       

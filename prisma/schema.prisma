@@ -1,9 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -11,106 +7,309 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Modelo de dados do sistema de venda de ingressos do Festival
-
-model Event {
-  id          String      @id @default(cuid())
-  name        String
-  date        DateTime
-  location    String
-  lots        TicketLot[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-
-  @@map("events")
-}
-
 model TicketLot {
-  id                  String             @id @default(cuid())
-  name                String
-  status              String             @default("draft") // draft, active, sold_out, closed
-  requiresVerification Boolean           @default(false)
-  event               Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  eventId             String
-  ticketTypes         TicketType[]
-  preSaleSignups      PreSaleSignup[]
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
+  id                   String          @id @default(cuid())
+  name                 String
+  status               String          @default("draft")
+  requiresVerification Boolean         @default(false)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  preSaleSignups       PreSaleSignup[]
+  ticketTypes          TicketType[]
 
   @@map("ticket_lots")
 }
 
 model TicketType {
-  id                String      @id @default(cuid())
+  id                String              @id @default(cuid())
   name              String
-  basePrice         Float
-  convenienceFee    Float
-  processingFee     Float
+  basePrice         Decimal
   quantityAvailable Int
-  maxInstallments   Int         @default(1)
-  lot               TicketLot   @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  maxInstallments   Int                 @default(1)
   lotId             String
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
   orderItems        OrderItem[]
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  reservations      TicketReservation[]
+  lot               TicketLot           @relation(fields: [lotId], references: [id], onDelete: Cascade)
 
   @@map("ticket_types")
 }
 
+model TicketReservation {
+  id            String     @id @default(cuid())
+  reservationId String
+  ticketTypeId  String
+  quantity      Int
+  expiresAt     DateTime
+  createdAt     DateTime   @default(now())
+  ticketType    TicketType @relation(fields: [ticketTypeId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_reservations")
+}
+
 model PreSaleSignup {
-  id            String    @id @default(cuid())
-  fullName      String
-  documentId    String
-  email         String
-  phone         String
-  purchaseStatus String    @default("pending") // pending, purchased, expired
-  lot           TicketLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
-  lotId         String
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  fullName       String
+  documentId     String    @unique
+  email          String
+  phone          String?
+  purchaseStatus String    @default("PENDING")
+  lotId          String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  lot            TicketLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
 
   @@map("pre_sale_signups")
 }
 
 model Order {
-  id                     String      @id @default(cuid())
-  customerName           String
-  customerEmail          String
-  customerDocument       String
-  customerPhone          String
-  totalAmount            Float
-  paymentStatus          String      @default("pending") // pending, approved, rejected, refunded
-  voucherStatus          String      @default("pending") // pending, sent
-  mercadoPagoPaymentId   String?
-  items                  OrderItem[]
-  createdAt              DateTime    @default(now())
-  updatedAt              DateTime    @updatedAt
+  id                   String      @id @default(cuid())
+  customerName         String
+  customerEmail        String
+  customerDocument     String
+  customerPhone        String
+  totalAmount          Float
+  paymentStatus        String      @default("pending")
+  voucherStatus        String      @default("pending")
+  mercadoPagoPaymentId String?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  promoterId           String?
+  reservationId        String?
+  reservationStatus    String?     @default("pending")
+  voucherSentAt        DateTime?
+  voucherSentBy        String?
+  installments         Int?
+  issuerId             String?
+  paymentMethodId      String?
+  paymentTypeId        String?
+  items                OrderItem[]
+  promoter             Promoter?   @relation(fields: [promoterId], references: [id])
 
   @@map("orders")
 }
 
+model Promoter {
+  id             String   @id @default(cuid())
+  fullName       String
+  email          String   @unique
+  phone          String?
+  documentId     String   @unique
+  referralCode   String   @unique
+  commissionRate Decimal  @default(5.0)
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  orders         Order[]
+
+  @@map("promoters")
+}
+
 model OrderItem {
-  id            String     @id @default(cuid())
-  order         Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  orderId       String
-  ticketType    TicketType @relation(fields: [ticketTypeId], references: [id])
-  ticketTypeId  String
-  quantity      Int
-  price         Float
-  createdAt     DateTime   @default(now())
+  id           String     @id @default(cuid())
+  orderId      String
+  ticketTypeId String
+  quantity     Int
+  price        Float
+  createdAt    DateTime   @default(now())
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ticketType   TicketType @relation(fields: [ticketTypeId], references: [id])
 
   @@map("order_items")
 }
 
 model Admin {
-  id            String    @id @default(cuid())
-  name          String
-  email         String    @unique
-  passwordHash  String
-  isActive      Boolean   @default(true)
-  lastLogin     DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id           String          @id @default(cuid())
+  name         String
+  email        String          @unique
+  passwordHash String
+  isActive     Boolean         @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  role         String          @default("admin")
+  usuario      String?         @unique
+  activities   AdminActivity[]
 
   @@map("admins")
+}
+
+model AdminActivity {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  details   String?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  admin     Admin    @relation(fields: [adminId], references: [id])
+
+  @@map("admin_activities")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          String    @default("user")
+  accounts      Account[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model PaymentFee {
+  id                   String   @id @default(cuid())
+  creditCardPercentage Decimal  @default(0)
+  creditCardFixed      Decimal  @default(4.00)
+  pixFixed             Decimal  @default(1.00)
+  feeApplication       String   @default("PER_TICKET")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("payment_fees")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model SiteSettings {
+  id                String    @id @default(cuid())
+  maintenanceMode   Boolean   @default(false)
+  countdownTarget   DateTime?
+  maintenanceTitle  String    @default("A tripulação está preparando o navio...")
+  maintenanceText   String    @default("As vendas para a jornada mais psicodélica do ano começarão em breve. Fique atento!")
+  accessPin         String?
+  customBodyScripts String?
+  customHeadScripts String?
+  googleAdsId       String?
+  metaPixelId       String?
+
+  @@map("site_settings")
+}
+
+model PaymentSettings {
+  id              String   @id @default(cuid())
+  mpPublicKey     String?
+  mpAccessToken   String?
+  mpWebhookSecret String?
+  hostUrl         String?
+  lastUpdated     DateTime @default(now())
+  updatedBy       String?
+
+  @@map("payment_settings")
+}
+
+model BackblazeSettings {
+  id             String   @id @default(cuid())
+  keyId          String?
+  keyName        String?
+  applicationKey String?
+  bucketName     String?
+  endpoint       String?  @default("https://s3.us-west-002.backblazeb2.com")
+  lastUpdated    DateTime @default(now())
+  updatedBy      String?
+  isActive       Boolean  @default(false)
+
+  @@map("backblaze_settings")
+}
+
+model BackupHistory {
+  id           String    @id @default(cuid())
+  fileName     String
+  fileSize     String?
+  duration     String?
+  status       String
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+  createdBy    String
+  errorMessage String?
+  b2Uploaded   Boolean   @default(false)
+  b2Url        String?
+  scriptOutput String?
+
+  @@map("backup_history")
+}
+
+model DynamicForm {
+  id          String           @id @default(cuid())
+  title       String
+  description String?
+  slug        String           @unique
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  createdBy   String?
+  fields      FormField[]
+  submissions FormSubmission[]
+
+  @@map("dynamic_forms")
+}
+
+model FormField {
+  id          String      @id @default(cuid())
+  formId      String
+  label       String
+  fieldType   String
+  placeholder String?
+  helpText    String?
+  isRequired  Boolean     @default(true)
+  options     String?
+  order       Int
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  form        DynamicForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@map("form_fields")
+}
+
+model FormSubmission {
+  id          String      @id @default(cuid())
+  formId      String
+  data        Json
+  submittedAt DateTime    @default(now())
+  ipAddress   String?
+  userAgent   String?
+  form        DynamicForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@map("form_submissions")
 }
