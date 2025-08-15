@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../../../lib/prisma';
 import crypto from 'crypto';
-
-// Inicializa o cliente Prisma com opções adicionais para log
-const prisma = new PrismaClient({
-  log: ['query', 'info', 'warn', 'error'],
-});
 
 // Função para validar a assinatura do webhook do Mercado Pago
 function validateWebhookSignature(payload: any, signature: string | null) {

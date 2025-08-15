@@ -6,8 +6,25 @@ import Link from 'next/link';
 import { useCart } from '@/contexts/CartContext';
 
 export default function VerificarCarrinhoPage() {
-  const { cartItems, isLoaded } = useCart();
+  const [isClient, setIsClient] = useState(false);
   const router = useRouter();
+  
+  // Verificar se estamos no cliente
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  
+  // Se não estamos no cliente, mostrar um carregando
+  if (!isClient) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-300px)]">
+        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-amber-500 mb-4"></div>
+        <p className="text-amber-500 font-medium mb-6">Verificando seu carrinho...</p>
+      </div>
+    );
+  }
+
+  const { cartItems, isLoaded } = useCart();
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(true);
   const [isChecking, setIsChecking] = useState(true);

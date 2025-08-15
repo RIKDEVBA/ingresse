@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-import { checkAuth } from '@/lib/auth'
-
-const prisma = new PrismaClient()
+import { prisma } from '../../../../../lib/prisma'
+import { verifyAdmin } from '@/lib/auth'
 
 export async function POST(req: NextRequest) {
   try {
     // Verificar autenticação
-    const authCheck = await checkAuth()
-    if (!authCheck.success) {
+    const admin = await verifyAdmin(req)
+    if (!admin) {
       return NextResponse.json({ 
         success: false, 
         message: 'Não autorizado',

@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { PrismaClient } from '@prisma/client';
-
-// Criar uma instância independente do PrismaClient para este endpoint
-const prisma = new PrismaClient();
+import { prisma } from '../../../../lib/prisma';
 
 // Tempo de expiração da reserva em minutos
 const RESERVATION_EXPIRY_MINUTES = 15;

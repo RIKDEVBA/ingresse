@@ -12,6 +12,27 @@ import { usePaymentFees } from '@/hooks/usePaymentFees';
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const [isClient, setIsClient] = useState(false);
+  
+  // Verificar se estamos no cliente
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  
+  // Se não estamos no cliente, mostrar um carregando
+  if (!isClient) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <div className="animate-pulse space-y-4">
+          <div className="h-16 bg-[#1A1A1A]/60 rounded"></div>
+          <div className="h-32 bg-[#1A1A1A]/60 rounded"></div>
+          <div className="h-24 bg-[#1A1A1A]/60 rounded"></div>
+          <div className="h-12 bg-[#1A1A1A]/60 rounded"></div>
+        </div>
+      </div>
+    );
+  }
+  
   const { cartItems, total, customerInfo, setCustomerInfo, getCartForApi, clearCart, isLoaded } = useCart();
   const { fees, loading: feesLoading, calculateCreditCardFee, calculatePixFee, pixFixed, feeApplication } = usePaymentFees();
   
@@ -29,6 +50,9 @@ export default function CheckoutPage() {
 
   // Efeito apenas para verificar o carrinho e mostrar eventos de analytics - sem criar preferência
   useEffect(() => {
+    // Verificar se estamos no cliente
+    if (typeof window === 'undefined') return;
+    
     // Verificar se o contexto foi carregado
     if (!isLoaded) return;
     
@@ -138,6 +162,9 @@ export default function CheckoutPage() {
 
   // Efeito para lidar com o redirecionamento pós-pagamento
   useEffect(() => {
+    // Verificar se estamos no cliente
+    if (typeof window === 'undefined') return;
+    
     // Verificar se estamos retornando de um redirecionamento para pagamento
     const isReturningFromPayment = localStorage.getItem('redirectingToPayment') === 'true';
     
@@ -154,7 +181,9 @@ export default function CheckoutPage() {
 
   // Se o carrinho estiver vazio e não estamos voltando de um redirecionamento, não renderize nada
   // Isso evita que a página de checkout apareça brevemente antes do redirecionamento
-  if (cartItems.length === 0 && localStorage.getItem('redirectingToPayment') !== 'true') {
+  if (typeof window !== 'undefined' && 
+      cartItems.length === 0 && 
+      localStorage.getItem('redirectingToPayment') !== 'true') {
     return null; 
   }
 
@@ -523,13 +552,15 @@ export default function CheckoutPage() {
                 console.log('[Checkout] Preferência criada, redirecionando...', data.redirectUrl);
                 
                 // Armazenar um flag indicando que o redirecionamento está ocorrendo
-                localStorage.setItem('redirectingToPayment', 'true');
-                
-                // Armazenar informações importantes antes de redirecionar
-                localStorage.setItem('lastRedirectInfo', JSON.stringify({
-                  timestamp: new Date().toISOString(),
-                  orderId: reservationId || data.orderId || 'unknown'
-                }));
+                if (typeof window !== 'undefined') {
+                  localStorage.setItem('redirectingToPayment', 'true');
+                  
+                  // Armazenar informações importantes antes de redirecionar
+                  localStorage.setItem('lastRedirectInfo', JSON.stringify({
+                    timestamp: new Date().toISOString(),
+                    orderId: reservationId || data.orderId || 'unknown'
+                  }));
+                }
                 
                 // Redirecionar para o Mercado Pago
                 window.location.href = data.redirectUrl;

@@ -8,6 +8,27 @@ import { trackMetaEvent, trackGtagEvent, trackGoogleAdsConversion } from '@/lib/
 
 export default function CheckoutSuccess() {
   const router = useRouter();
+  const [isClient, setIsClient] = useState(false);
+  
+  // Verificar se estamos no cliente
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  
+  // Se não estamos no cliente, mostrar um carregando
+  if (!isClient) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <div className="animate-pulse space-y-4">
+          <div className="h-16 bg-[#1A1A1A]/60 rounded"></div>
+          <div className="h-32 bg-[#1A1A1A]/60 rounded"></div>
+          <div className="h-24 bg-[#1A1A1A]/60 rounded"></div>
+          <div className="h-12 bg-[#1A1A1A]/60 rounded"></div>
+        </div>
+      </div>
+    );
+  }
+  
   const searchParams = useSearchParams();
   const orderId = searchParams?.get('orderId');
   const total = searchParams?.get('total');
@@ -16,6 +37,9 @@ export default function CheckoutSuccess() {
 
   // Limpa o carrinho após compra bem-sucedida e dispara eventos de rastreamento
   useEffect(() => {
+    // Verificar se estamos no cliente
+    if (typeof window === 'undefined') return;
+    
     // Limpar qualquer flag de redirecionamento
     localStorage.removeItem('redirectingToPayment');
     
@@ -26,8 +50,10 @@ export default function CheckoutSuccess() {
     clearCart();
     
     // Limpar qualquer armazenamento adicional
-    sessionStorage.removeItem('cart');
-    sessionStorage.removeItem('presale_token');
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('cart');
+      sessionStorage.removeItem('presale_token');
+    }
     
     // Esconde confetti após 8 segundos
     const timer = setTimeout(() => {

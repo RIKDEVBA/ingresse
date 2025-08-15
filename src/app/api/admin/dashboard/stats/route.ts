@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../../../../lib/prisma';
 import { addDays, subDays, format } from 'date-fns';
-
-const prisma = new PrismaClient();
 
 /**
  * Endpoint para fornecer estatísticas completas para o dashboard

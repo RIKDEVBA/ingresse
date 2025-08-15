@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import MercadoPago from 'mercadopago';
+import { prisma } from '../../../lib/prisma';
+import { MercadoPagoConfig, Payment } from 'mercadopago';
 
-// Inicializa o MercadoPago com o token de acesso
-MercadoPago.configure({
-  access_token: process.env.MERCADO_PAGO_ACCESS_TOKEN as string
+// Inicializa o MercadoPago com o token de acesso usando a nova sintaxe v2
+const client = new MercadoPagoConfig({ 
+  accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN as string
 });
-
-const prisma = new PrismaClient();
+const paymentClient = new Payment(client);
 
 export async function POST(request: NextRequest) {
   try {
@@ -91,14 +90,16 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    // Cria o pagamento no Mercado Pago
-    const payment = await MercadoPago.payment.create(paymentData);
+    // Cria o pagamento no Mercado Pago usando a API v2
+    const payment = await paymentClient.create({
+      body: paymentData
+    });
 
     // Atualiza o pedido com o ID do pagamento no Mercado Pago
     await prisma.order.update({
       where: { id: order.id },
       data: {
-        mercadoPagoPaymentId: payment.body.id.toString()
+        mercadoPagoPaymentId: payment.id.toString()
       }
     });
 
@@ -107,16 +108,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: true,
         orderId: order.id,
-        paymentId: payment.body.id,
-        pixQrCode: payment.body.point_of_interaction.transaction_data.qr_code,
-        pixQrCodeBase64: payment.body.point_of_interaction.transaction_data.qr_code_base64,
+        paymentId: payment.id,
+        pixQrCode: payment.point_of_interaction?.transaction_data?.qr_code,
+        pixQrCodeBase64: payment.point_of_interaction?.transaction_data?.qr_code_base64,
       });
     } else {
       return NextResponse.json({
         success: true,
         orderId: order.id,
-        paymentId: payment.body.id,
-        status: payment.body.status,
+        paymentId: payment.id,
+        status: payment.status,
       });
     }
   } catch (error) {
